@@ -26,15 +26,15 @@ def products(path):
         time.sleep(1)
     return out
 
-def gone(handle):
-    """상품 페이지가 404일 때만 삭제로 판정"""
+def page_alive(handle):
+    """목록에서 빠진 상품의 페이지가 남아 있는지 확인"""
     try:
         get(f"/products/{handle}.js")
-        return False
+        return True
     except urllib.error.HTTPError as e:
-        return e.code == 404
+        return False if e.code == 404 else None
     except Exception:
-        return False
+        return None
 
 def load(name, default):
     f = DATA / name
@@ -54,10 +54,7 @@ def main():
     stamp = now.strftime("%Y-%m-%d %H:%M")
     if old:
         for h in old.keys() - new.keys():
-            if gone(h):
-                log.append({"type": "삭제", "time": stamp, "handle": h, **old[h]})
-            else:
-                new[h] = old[h]  # 확인 안 되면 다음에 다시 검사
+            log.append({"type": "삭제", "time": stamp, "handle": h, "alive": page_alive(h), **old[h]})
             time.sleep(0.5)
         for h in new.keys() - old.keys():
             week_ago = (now - timedelta(days=7)).isoformat()
@@ -75,7 +72,9 @@ def main():
     except urllib.error.HTTPError:
         items = {}
     if items:
-        save("restock.json", {"date": f"{thu:%Y-%m-%d}", "items": items})
+        history = load("restocks.json", {})
+        history[f"{thu:%Y-%m-%d}"] = items
+        save("restocks.json", history)
     print(f"상품 {len(new)}개, 기록 {len(log)}건, 재입고 {len(items)}개")
 
 if __name__ == "__main__":
