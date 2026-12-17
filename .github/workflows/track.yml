@@ -1,0 +1,28 @@
+name: track
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "7 * * * *"
+    - cron: "37,52 8,20 * * 3,4"
+    - cron: "12,27,42 9,21 * * 3,4"
+permissions:
+  contents: write
+  pages: write
+concurrency: track
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python tracker.py
+      - run: |
+          git config user.name "tracker"
+          git config user.email "tracker@users.noreply.github.com"
+          git add data
+          git diff --cached --quiet || (git commit -m "update data" && git push)
+      - run: gh api -X POST repos/${{ github.repository }}/pages/builds || true
+        env:
+          GH_TOKEN: ${{ github.token }}
