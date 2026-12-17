@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>치이카와 마켓 삭제·재입고 기록</title>
+<style>
+:root{color-scheme:light dark;--bg:#f3f9fd;--fg:#1d3346;--line:#bcd8ea;--hit:#ffe27a}
+@media(prefers-color-scheme:dark){:root{--bg:#14212c;--fg:#e4f1fa;--line:#35536a;--hit:#6b5710}}
+body{margin:0 auto;max-width:760px;padding:16px;background:var(--bg);color:var(--fg);font-family:system-ui,sans-serif}
+h1{font-size:1.4rem}button{font:inherit;padding:6px 12px;margin:0 4px 8px 0;border:2px solid var(--line);border-radius:20px;background:none;color:inherit}
+button[aria-pressed=true]{background:var(--line)}
+li{display:flex;gap:12px;align-items:center;padding:8px;border-bottom:1px solid var(--line)}
+li.hit{background:var(--hit)}ul{padding:0}img{width:64px;height:64px;object-fit:cover;border-radius:8px}a{color:inherit}small{display:block}
+</style></head><body>
+<h1>치이카와 마켓 삭제·재입고 기록</h1>
+<div id="tabs"></div><p id="info"></p><ul id="list"></ul>
+<script>
+const load=(f,d)=>fetch("data/"+f+"?"+Date.now()).then(r=>r.ok?r.json():d).catch(()=>d);
+(async()=>{
+const log=await load("log.json",[]),re=await load("restock.json",{date:"",items:{}});
+const was=new Set(log.filter(x=>x.type!=="신규").map(x=>x.handle));
+const views={
+"삭제":log.filter(x=>x.type==="삭제").reverse(),
+"다시 나타남":log.filter(x=>x.type==="다시 나타남").reverse(),
+"이번 재입고":Object.entries(re.items).map(([handle,v])=>({handle,...v}))};
+function show(k){
+ for(const b of tabs.children)b.setAttribute("aria-pressed",b.dataset.k===k);
+ const rows=views[k];
+ info.textContent=rows.length?`${rows.length}개${k==="이번 재입고"?` (${re.date}), 색칠된 상품은 삭제 또는 다시 나타남 기록이 있음: ${rows.filter(x=>was.has(x.handle)).length}개`:""}`:"아직 기록이 없어요. 다음 수집 후 다시 확인해 주세요.";
+ list.replaceChildren(...rows.map(x=>{
+  const li=document.createElement("li"),img=new Image(),d=document.createElement("div"),a=document.createElement("a"),s=document.createElement("small");
+  img.src=x.image;img.alt="";a.href="https://chiikawamarket.jp/ko/products/"+x.handle;a.textContent=x.title;s.textContent=x.time||"";
+  if(k==="이번 재입고"&&was.has(x.handle))li.className="hit";
+  d.append(a,s);li.append(img,d);return li}));
+}
+for(const k in views){const b=document.createElement("button");b.textContent=b.dataset.k=k;b.onclick=()=>show(k);tabs.append(b)}
+show("삭제");
+})();
+</script></body></html>
