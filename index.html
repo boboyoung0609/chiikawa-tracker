@@ -15,24 +15,33 @@ li.hit{background:var(--hit)}ul{padding:0}img{width:64px;height:64px;object-fit:
 <div id="tabs"></div><p id="info"></p><ul id="list"></ul>
 <script>
 const load=(f,d)=>fetch("data/"+f+"?"+Date.now()).then(r=>r.ok?r.json():d).catch(()=>d);
+const at=s=>new Date(s.replace(" ","T")+"+09:00").getTime(),WEEK=6048e5;
+const day=t=>new Date(t+324e5).toISOString().slice(0,10);
 (async()=>{
-const log=await load("log.json",[]),re=await load("restock.json",{date:"",items:{}});
-const was=new Set(log.filter(x=>x.type!=="신규").map(x=>x.handle));
-const views={
-"삭제":log.filter(x=>x.type==="삭제").reverse(),
-"다시 나타남":log.filter(x=>x.type==="다시 나타남").reverse(),
-"이번 재입고":Object.entries(re.items).map(([handle,v])=>({handle,...v}))};
-function show(k){
- for(const b of tabs.children)b.setAttribute("aria-pressed",b.dataset.k===k);
- const rows=views[k];
- info.textContent=rows.length?`${rows.length}개${k==="이번 재입고"?` (${re.date}), 색칠된 상품은 삭제 또는 다시 나타남 기록이 있음: ${rows.filter(x=>was.has(x.handle)).length}개`:""}`:"아직 기록이 없어요. 다음 수집 후 다시 확인해 주세요.";
- list.replaceChildren(...rows.map(x=>{
-  const li=document.createElement("li"),img=new Image(),d=document.createElement("div"),a=document.createElement("a"),s=document.createElement("small");
-  img.src=x.image;img.alt="";a.href="https://chiikawamarket.jp/ko/products/"+x.handle;a.textContent=x.title;s.textContent=x.time||"";
-  if(k==="이번 재입고"&&was.has(x.handle))li.className="hit";
-  d.append(a,s);li.append(img,d);return li}));
+const log=await load("log.json",[]),hist=await load("restocks.json",{});
+// 주차의 마감 = 목요일 18:00 (한국시간)
+let end=at("2026-12-17 18:00");while(end<=Date.now())end+=WEEK;
+const ends=new Set([end]);
+log.forEach(x=>{let e=end;while(at(x.time)<e-WEEK)e-=WEEK;ends.add(e)});
+Object.keys(hist).forEach(d=>ends.add(at(d+" 18:00")));
+for(const e of [...ends].sort((a,b)=>b-a)){const b=document.createElement("button");b.dataset.k=e;b.textContent=day(e).slice(5)+" (목)";b.onclick=()=>show(e);tabs.append(b)}
+function row(x,note,hit){
+ const li=document.createElement("li"),img=new Image(),d=document.createElement("div"),a=document.createElement("a"),s=document.createElement("small");
+ img.src=x.image;img.alt="";a.href="https://chiikawamarket.jp/ko/products/"+x.handle;a.textContent=x.title;s.textContent=note;
+ if(hit)li.className="hit";d.append(a,s);li.append(img,d);return li}
+function show(e){
+ for(const b of tabs.children)b.setAttribute("aria-pressed",+b.dataset.k===e);
+ const removed=new Map();
+ log.forEach(x=>{const t=at(x.time);if(x.type==="삭제"&&t>=e-WEEK&&t<e)removed.set(x.handle,x)});
+ const re=hist[day(e)],hits=re?[...removed.keys()].filter(h=>h in re):[];
+ const pct=(a,b)=>b?Math.round(a/b*100)+"% ("+a+"/"+b+")":"계산 불가";
+ info.textContent=re
+  ?`삭제 상품 중 재입고된 비율 ${pct(hits.length,removed.size)}, 재입고 상품 중 미리 삭제됐던 비율 ${pct(hits.length,Object.keys(re).length)}`
+  :`재입고 예정 후보 ${removed.size}개. 재입고 목록이 올라오면 일치율이 표시돼요.`;
+ const rows=[...removed.values()].map(x=>row(x,x.time+" 삭제"+(x.alive?" (페이지는 남아 있음)":"")+(re?(x.handle in re?", 재입고됨":", 재입고 안 됨"):""),re&&x.handle in re));
+ if(re)for(const [handle,v] of Object.entries(re))if(!removed.has(handle))rows.push(row({handle,...v},"재입고됨 (이번 주 삭제 기록 없음)"));
+ list.replaceChildren(...rows);
 }
-for(const k in views){const b=document.createElement("button");b.textContent=b.dataset.k=k;b.onclick=()=>show(k);tabs.append(b)}
-show("삭제");
+show(end);
 })();
 </script></body></html>
